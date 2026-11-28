@@ -6,6 +6,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    base: '/ontario-grade-6-fraction-operation/',
     plugins: [
       react(),
       tailwindcss(),
