@@ -571,3 +571,464 @@ export function formatWorksheetLatex(
 
   return lines.join('\n');
 }
+
+// ============================================================================
+// Addition & Subtraction + Mixed Operations (BEDMAS) Engine
+// ============================================================================
+
+export type AddSubOp = 'add' | 'subtract';
+export type AnyOp = 'add' | 'subtract' | 'multiply' | 'divide';
+export type BracketPlacement = 'none' | 'left' | 'right';
+
+export interface FractionValue {
+  num: number;
+  den: number;
+}
+
+export interface AddSubProblem {
+  id: string;
+  n1: number;
+  d1: number;
+  n2: number;
+  d2: number;
+  operation: AddSubOp;
+  label?: string;
+  category?: string;
+}
+
+export interface MixedOpProblem {
+  id: string;
+  f1: FractionValue;
+  op1: AnyOp;
+  f2: FractionValue;
+  op2: AnyOp;
+  f3: FractionValue;
+  brackets: BracketPlacement;
+  label?: string;
+  category?: string;
+}
+
+export function lcm(a: number, b: number): number {
+  const x = Math.abs(Math.round(a));
+  const y = Math.abs(Math.round(b));
+  if (x === 0 || y === 0) return 0;
+  return (x / gcd(x, y)) * y;
+}
+
+export function simplifySignedFraction(num: number, den: number): FractionValue & { factor: number } {
+  if (num === 0) return { num: 0, den: 1, factor: 1 };
+  const sign = (num < 0 ? -1 : 1) * (den < 0 ? -1 : 1);
+  const absN = Math.abs(num);
+  const absD = Math.abs(den);
+  const g = gcd(absN, absD);
+  return {
+    num: sign * (absN / g),
+    den: absD / g,
+    factor: g,
+  };
+}
+
+export function formatSignedFractionTex(num: number, den: number): string {
+  if (num === 0) return '0';
+  const neg = num < 0 !== den < 0;
+  const absN = Math.abs(num);
+  const absD = Math.abs(den);
+  const prefix = neg ? '-' : '';
+  if (absD === 1) return `${prefix}${absN}`;
+  return `${prefix}\\dfrac{${absN}}{${absD}}`;
+}
+
+export function formatSignedMixedTex(num: number, den: number): string | null {
+  const absN = Math.abs(num);
+  const absD = Math.abs(den);
+  if (absD <= 1 || absN <= absD) return null;
+  const whole = Math.floor(absN / absD);
+  const rem = absN % absD;
+  const prefix = num < 0 !== den < 0 ? '-' : '';
+  if (rem === 0) return `${prefix}${whole}`;
+  return `${prefix}${whole}\\dfrac{${rem}}{${absD}}`;
+}
+
+export function opSymbol(op: AnyOp): string {
+  switch (op) {
+    case 'add':
+      return '+';
+    case 'subtract':
+      return '−';
+    case 'multiply':
+      return '×';
+    case 'divide':
+      return '÷';
+  }
+}
+
+export function opTex(op: AnyOp): string {
+  switch (op) {
+    case 'add':
+      return '+';
+    case 'subtract':
+      return '-';
+    case 'multiply':
+      return '\\times';
+    case 'divide':
+      return '\\div';
+  }
+}
+
+export function opName(op: AnyOp): string {
+  switch (op) {
+    case 'add':
+      return 'addition';
+    case 'subtract':
+      return 'subtraction';
+    case 'multiply':
+      return 'multiplication';
+    case 'divide':
+      return 'division';
+  }
+}
+
+export function evaluateTwoFractions(a: FractionValue, op: AnyOp, b: FractionValue): FractionValue {
+  if (op === 'add') {
+    const common = lcm(a.den, b.den);
+    const num = a.num * (common / a.den) + b.num * (common / b.den);
+    const s = simplifySignedFraction(num, common);
+    return { num: s.num, den: s.den };
+  }
+  if (op === 'subtract') {
+    const common = lcm(a.den, b.den);
+    const num = a.num * (common / a.den) - b.num * (common / b.den);
+    const s = simplifySignedFraction(num, common);
+    return { num: s.num, den: s.den };
+  }
+  if (op === 'multiply') {
+    const s = simplifySignedFraction(a.num * b.num, a.den * b.den);
+    return { num: s.num, den: s.den };
+  }
+  // divide
+  const s = simplifySignedFraction(a.num * b.den, a.den * b.num);
+  return { num: s.num, den: s.den };
+}
+
+export function getFirstOperationInfo(problem: MixedOpProblem): {
+  firstOpIndex: 1 | 2;
+  bedmasLetter: 'B' | 'DM' | 'AS';
+  reason: string;
+} {
+  if (problem.brackets === 'left') {
+    return {
+      firstOpIndex: 1,
+      bedmasLetter: 'B',
+      reason: 'Brackets always come first in BEDMAS — evaluate the expression inside the brackets first.',
+    };
+  }
+  if (problem.brackets === 'right') {
+    return {
+      firstOpIndex: 2,
+      bedmasLetter: 'B',
+      reason: 'Brackets always come first in BEDMAS — evaluate the expression inside the brackets first.',
+    };
+  }
+
+  const prec = (op: AnyOp) => (op === 'multiply' || op === 'divide' ? 2 : 1);
+  const p1 = prec(problem.op1);
+  const p2 = prec(problem.op2);
+
+  if (p2 > p1) {
+    return {
+      firstOpIndex: 2,
+      bedmasLetter: 'DM',
+      reason: `In BEDMAS, ${opName(problem.op2)} comes before ${opName(problem.op1)} — evaluate the right pair first.`,
+    };
+  }
+  if (p1 > p2) {
+    return {
+      firstOpIndex: 1,
+      bedmasLetter: 'DM',
+      reason: `In BEDMAS, ${opName(problem.op1)} comes before ${opName(problem.op2)} — evaluate the left pair first.`,
+    };
+  }
+  if (p1 === 2) {
+    return {
+      firstOpIndex: 1,
+      bedmasLetter: 'DM',
+      reason: 'Division and multiplication have equal priority — work from left to right.',
+    };
+  }
+  return {
+    firstOpIndex: 1,
+    bedmasLetter: 'AS',
+    reason: 'Addition and subtraction have equal priority — work from left to right.',
+  };
+}
+
+export function evaluateMixedExpression(problem: MixedOpProblem): {
+  firstOpIndex: 1 | 2;
+  step1Result: FractionValue;
+  finalResult: FractionValue;
+} {
+  const { firstOpIndex } = getFirstOperationInfo(problem);
+  if (firstOpIndex === 1) {
+    const step1Result = evaluateTwoFractions(problem.f1, problem.op1, problem.f2);
+    const finalResult = evaluateTwoFractions(step1Result, problem.op2, problem.f3);
+    return { firstOpIndex, step1Result, finalResult };
+  }
+  const step1Result = evaluateTwoFractions(problem.f2, problem.op2, problem.f3);
+  const finalResult = evaluateTwoFractions(problem.f1, problem.op1, step1Result);
+  return { firstOpIndex, step1Result, finalResult };
+}
+
+export const CURATED_ADD_SUB_EXAMPLES: AddSubProblem[] = [
+  {
+    id: 'add-presimplify',
+    n1: 4,
+    d1: 6,
+    n2: 5,
+    d2: 10,
+    operation: 'add',
+    label: '4/6 + 5/10',
+    category: 'Simplify vertically first',
+  },
+  {
+    id: 'add-lcd-reduce',
+    n1: 3,
+    d1: 4,
+    n2: 5,
+    d2: 6,
+    operation: 'add',
+    label: '3/4 + 5/6',
+    category: 'LCD & mixed result',
+  },
+  {
+    id: 'sub-lcd-24',
+    n1: 7,
+    d1: 8,
+    n2: 5,
+    d2: 12,
+    operation: 'subtract',
+    label: '7/8 − 5/12',
+    category: 'Find LCD (24)',
+  },
+  {
+    id: 'sub-presimplify',
+    n1: 9,
+    d1: 12,
+    n2: 2,
+    d2: 8,
+    operation: 'subtract',
+    label: '9/12 − 2/8',
+    category: 'Same denominator after reduce',
+  },
+  {
+    id: 'add-final-cancel',
+    n1: 2,
+    d1: 15,
+    n2: 4,
+    d2: 10,
+    operation: 'add',
+    label: '2/15 + 4/10',
+    category: 'Reduce twice',
+  },
+  {
+    id: 'sub-simplify-end',
+    n1: 11,
+    d1: 12,
+    n2: 5,
+    d2: 12,
+    operation: 'subtract',
+    label: '11/12 − 5/12',
+    category: 'Simplify final answer',
+  },
+];
+
+export function generateAddSubProblem(previousId?: string): AddSubProblem {
+  const denominators = [4, 6, 8, 9, 10, 12, 15, 16, 18];
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const operation: AddSubOp = Math.random() < 0.55 ? 'add' : 'subtract';
+    const d1 = pick(denominators);
+    const d2 = pick(denominators);
+    const n1 = randInt(1, d1 - 1);
+    const n2 = randInt(1, d2 - 1);
+    if (d1 === d2 && gcd(n1, d1) === 1 && gcd(n2, d2) === 1) continue;
+    // Ensure subtraction stays positive for clean Grade 8 focus
+    if (operation === 'subtract' && n1 * d2 <= n2 * d1) continue;
+    const id = `gen-as-${n1}-${d1}-${operation}-${n2}-${d2}-${randInt(10, 99)}`;
+    if (id === previousId) continue;
+    return {
+      id,
+      n1,
+      d1,
+      n2,
+      d2,
+      operation,
+      category: operation === 'add' ? 'Random addition' : 'Random subtraction',
+    };
+  }
+  return CURATED_ADD_SUB_EXAMPLES[0];
+}
+
+export const CURATED_MIXED_OP_EXAMPLES: MixedOpProblem[] = [
+  {
+    id: 'mix-bedmas-mul-first',
+    f1: { num: 1, den: 4 },
+    op1: 'add',
+    f2: { num: 3, den: 6 },
+    op2: 'multiply',
+    f3: { num: 10, den: 15 },
+    brackets: 'none',
+    label: '1/4 + 3/6 × 10/15',
+    category: 'Multiply before add',
+  },
+  {
+    id: 'mix-brackets-then-mul',
+    f1: { num: 1, den: 2 },
+    op1: 'add',
+    f2: { num: 1, den: 3 },
+    op2: 'multiply',
+    f3: { num: 9, den: 10 },
+    brackets: 'left',
+    label: '(1/2 + 1/3) × 9/10',
+    category: 'Brackets first',
+  },
+  {
+    id: 'mix-div-before-sub',
+    f1: { num: 7, den: 8 },
+    op1: 'subtract',
+    f2: { num: 3, den: 5 },
+    op2: 'divide',
+    f3: { num: 9, den: 10 },
+    brackets: 'none',
+    label: '7/8 − 3/5 ÷ 9/10',
+    category: 'Divide before subtract',
+  },
+  {
+    id: 'mix-mul-then-sub',
+    f1: { num: 5, den: 6 },
+    op1: 'multiply',
+    f2: { num: 9, den: 10 },
+    op2: 'subtract',
+    f3: { num: 1, den: 4 },
+    brackets: 'none',
+    label: '5/6 × 9/10 − 1/4',
+    category: 'Cancel, then subtract',
+  },
+  {
+    id: 'mix-brackets-sub-div',
+    f1: { num: 5, den: 6 },
+    op1: 'subtract',
+    f2: { num: 1, den: 3 },
+    op2: 'divide',
+    f3: { num: 5, den: 8 },
+    brackets: 'left',
+    label: '(5/6 − 1/3) ÷ 5/8',
+    category: 'Brackets + reciprocal',
+  },
+  {
+    id: 'mix-left-to-right-dm',
+    f1: { num: 4, den: 9 },
+    op1: 'multiply',
+    f2: { num: 3, den: 8 },
+    op2: 'divide',
+    f3: { num: 5, den: 12 },
+    brackets: 'none',
+    label: '4/9 × 3/8 ÷ 5/12',
+    category: 'Left-to-right × and ÷',
+  },
+];
+
+export function generateMixedOpProblem(previousId?: string): MixedOpProblem {
+  const templates: Array<() => MixedOpProblem> = [
+    // a/b + c/d × e/f (multiply first with cross-cancellation)
+    () => {
+      const mul = generatePracticeProblem(1);
+      const d1 = pick([2, 3, 4, 6, 8]);
+      const n1 = randInt(1, d1 - 1);
+      return {
+        id: `gen-mix-1-${Date.now()}-${randInt(10, 99)}`,
+        f1: { num: n1, den: d1 },
+        op1: 'add',
+        f2: { num: mul.n1, den: mul.d1 },
+        op2: 'multiply',
+        f3: { num: mul.n2, den: mul.d2 },
+        brackets: 'none',
+        category: 'Multiply before add',
+      };
+    },
+    // (a/b + c/d) × e/f (brackets first)
+    () => {
+      const d1 = pick([2, 3, 4, 6]);
+      const d2 = pick([2, 3, 4, 6]);
+      const n1 = randInt(1, d1 - 1);
+      const n2 = randInt(1, d2 - 1);
+      const sum = evaluateTwoFractions({ num: n1, den: d1 }, 'add', { num: n2, den: d2 });
+      const f3Num = pick([2, 3, 4, 6, 9]);
+      const f3Den = sum.num * pick([1, 2]) || 6;
+      return {
+        id: `gen-mix-2-${Date.now()}-${randInt(10, 99)}`,
+        f1: { num: n1, den: d1 },
+        op1: 'add',
+        f2: { num: n2, den: d2 },
+        op2: 'multiply',
+        f3: { num: Math.min(18, f3Num), den: Math.min(24, Math.max(2, f3Den)) },
+        brackets: 'left',
+        category: 'Brackets first',
+      };
+    },
+    // a/b × c/d ÷ e/f (left-to-right DM)
+    () => {
+      const mul = generatePracticeProblem(1);
+      const divDen = pick([4, 6, 8, 9, 10, 12]);
+      const divNum = pick([2, 3, 4, 5, 6]);
+      return {
+        id: `gen-mix-3-${Date.now()}-${randInt(10, 99)}`,
+        f1: { num: mul.n1, den: mul.d1 },
+        op1: 'multiply',
+        f2: { num: mul.n2, den: mul.d2 },
+        op2: 'divide',
+        f3: { num: divNum, den: divDen },
+        brackets: 'none',
+        category: 'Left-to-right × and ÷',
+      };
+    },
+    // a/b − c/d ÷ e/f (division before subtraction, ensuring non-negative result)
+    () => {
+      const div = generatePracticeProblem(3);
+      const q = evaluateTwoFractions({ num: div.n1, den: div.d1 }, 'divide', { num: div.n2, den: div.d2 });
+      const d1 = pick([4, 6, 8, 10, 12]);
+      const minN1 = Math.ceil((q.num * d1) / q.den) + 1;
+      const n1 = Math.min(24, Math.max(minN1, 2));
+      return {
+        id: `gen-mix-4-${Date.now()}-${randInt(10, 99)}`,
+        f1: { num: n1, den: d1 },
+        op1: 'subtract',
+        f2: { num: div.n1, den: div.d1 },
+        op2: 'divide',
+        f3: { num: div.n2, den: div.d2 },
+        brackets: 'none',
+        category: 'Divide before subtract',
+      };
+    },
+  ];
+
+  for (let i = 0; i < 15; i++) {
+    const candidate = pick(templates)();
+    if (candidate.id !== previousId) return candidate;
+  }
+  return CURATED_MIXED_OP_EXAMPLES[0];
+}
+
+export function formatMixedExpressionTex(p: MixedOpProblem): string {
+  const f1Tex = formatSignedFractionTex(p.f1.num, p.f1.den);
+  const f2Tex = formatSignedFractionTex(p.f2.num, p.f2.den);
+  const f3Tex = formatSignedFractionTex(p.f3.num, p.f3.den);
+  const o1 = opTex(p.op1);
+  const o2 = opTex(p.op2);
+  if (p.brackets === 'left') {
+    return `\\left(${f1Tex} ${o1} ${f2Tex}\\right) ${o2} ${f3Tex}`;
+  }
+  if (p.brackets === 'right') {
+    return `${f1Tex} ${o1} \\left(${f2Tex} ${o2} ${f3Tex}\\right)`;
+  }
+  return `${f1Tex} ${o1} ${f2Tex} ${o2} ${f3Tex}`;
+}
+

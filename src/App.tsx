@@ -7,42 +7,50 @@ import { useState } from 'react';
 import { Monitor, Minimize2 } from 'lucide-react';
 import { CURATED_EXAMPLES, type FractionProblem } from './lib/fractionMath';
 import { ExploreView } from './components/ExploreView';
+import { AddSubtractView } from './components/AddSubtractView';
+import { MixedOpsView } from './components/MixedOpsView';
 import { PracticeView } from './components/PracticeView';
 import { WhyItWorksView } from './components/WhyItWorksView';
 import { WorksheetView } from './components/WorksheetView';
 
-type TabId = 'explore' | 'practice' | 'concepts' | 'worksheet';
+type TabId = 'mul-div' | 'add-sub' | 'mixed-ops' | 'practice' | 'worksheet';
+type MulDivSubTab = 'workbench' | 'concepts';
 
 const NAV_ITEMS: Array<{ id: TabId; label: string }> = [
-  { id: 'explore', label: 'Explore' },
+  { id: 'mul-div', label: 'Multiply & Divide' },
+  { id: 'add-sub', label: 'Add & Subtract' },
+  { id: 'mixed-ops', label: 'Mixed Ops' },
   { id: 'practice', label: 'Practice' },
-  { id: 'concepts', label: 'Why It Works' },
   { id: 'worksheet', label: 'Worksheet' },
 ];
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<TabId>('explore');
+  const [activeTab, setActiveTab] = useState<TabId>('mul-div');
+  const [mulDivSubTab, setMulDivSubTab] = useState<MulDivSubTab>('workbench');
   const [exploreProblem, setExploreProblem] = useState<FractionProblem>(CURATED_EXAMPLES[0]);
   const [projectorMode, setProjectorMode] = useState(false);
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      {/* Three-Zone Top Bar Contract */}
+      {/* Three-Zone Top Bar Contract (Brand · 5 concise links · 1 primary utility action) */}
       <header className="bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
           {/* Zone 1: Single text element wordmark */}
           <button
             type="button"
-            onClick={() => setActiveTab('explore')}
+            onClick={() => {
+              setActiveTab('mul-div');
+              setMulDivSubTab('workbench');
+            }}
             className="font-display text-xl font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-600 rounded"
           >
             CancelLab
           </button>
 
-          {/* Zone 2: 4 concise single-line text navigation links */}
+          {/* Zone 2: 5 concise single-line text navigation links */}
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-7 text-sm font-medium"
+            className="hidden md:flex items-center gap-6 text-sm font-medium"
           >
             {NAV_ITEMS.map((item) => {
               const active = activeTab === item.id;
@@ -123,22 +131,64 @@ export default function App() {
           projectorMode ? 'max-w-[1400px]' : 'max-w-7xl'
         }`}
       >
-        {activeTab === 'explore' && (
-          <ExploreView
-            problem={exploreProblem}
-            onChangeProblem={setExploreProblem}
-            projectorMode={projectorMode}
-          />
+        {activeTab === 'mul-div' && (
+          <div className="space-y-6">
+            {/* Workspace sub-switch for Multiply & Divide: Workbench vs Why It Works */}
+            <div
+              className="inline-flex items-center gap-1 p-1 bg-slate-200/70 rounded-lg"
+              role="tablist"
+              aria-label="Multiply and divide tools"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mulDivSubTab === 'workbench'}
+                onClick={() => setMulDivSubTab('workbench')}
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  mulDivSubTab === 'workbench'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Cancellation Workbench
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mulDivSubTab === 'concepts'}
+                onClick={() => setMulDivSubTab('concepts')}
+                className={`min-h-[38px] px-3.5 py-1.5 rounded-md text-xs sm:text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                  mulDivSubTab === 'concepts'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Why It Works
+              </button>
+            </div>
+
+            {mulDivSubTab === 'workbench' ? (
+              <ExploreView
+                problem={exploreProblem}
+                onChangeProblem={setExploreProblem}
+                projectorMode={projectorMode}
+              />
+            ) : (
+              <WhyItWorksView projectorMode={projectorMode} />
+            )}
+          </div>
         )}
+
+        {activeTab === 'add-sub' && <AddSubtractView projectorMode={projectorMode} />}
+        {activeTab === 'mixed-ops' && <MixedOpsView projectorMode={projectorMode} />}
         {activeTab === 'practice' && <PracticeView projectorMode={projectorMode} />}
-        {activeTab === 'concepts' && <WhyItWorksView projectorMode={projectorMode} />}
         {activeTab === 'worksheet' && <WorksheetView projectorMode={projectorMode} />}
       </main>
 
       {/* Quiet Footer */}
       <footer className="no-print border-t border-slate-200 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-          <span>CancelLab · Grade 8 Fraction Operations (Ontario Curriculum B2.5)</span>
+          <span>CancelLab · Grade 8 Fraction Operations (Ontario Curriculum B2.5 & B2.6)</span>
           <span>SI Metric Units · Canadian Dollars (CAD)</span>
         </div>
       </footer>
