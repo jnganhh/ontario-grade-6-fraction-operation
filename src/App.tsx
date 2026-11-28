@@ -24,8 +24,16 @@ const NAV_ITEMS: Array<{ id: TabId; label: string }> = [
   { id: 'worksheet', label: 'Worksheet' },
 ];
 
+const VALID_TABS: TabId[] = ['mul-div', 'add-sub', 'mixed-ops', 'practice', 'worksheet'];
+
+function getInitialTab(): TabId {
+  if (typeof window === 'undefined') return 'mul-div';
+  const param = new URLSearchParams(window.location.search).get('tab') as TabId | null;
+  return param && VALID_TABS.includes(param) ? param : 'mul-div';
+}
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState<TabId>('mul-div');
+  const [activeTab, setActiveTab] = useState<TabId>(getInitialTab);
   const [mulDivSubTab, setMulDivSubTab] = useState<MulDivSubTab>('workbench');
   const [exploreProblem, setExploreProblem] = useState<FractionProblem>(CURATED_EXAMPLES[0]);
   const [projectorMode, setProjectorMode] = useState(false);
