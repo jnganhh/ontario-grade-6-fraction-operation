@@ -4,7 +4,7 @@
  */
 
 import { useState } from 'react';
-import { Monitor, Minimize2 } from 'lucide-react';
+import { ArrowLeft, Monitor, Minimize2 } from 'lucide-react';
 import { CURATED_EXAMPLES, type FractionProblem } from './lib/fractionMath';
 import { ExploreView } from './components/ExploreView';
 import { AddSubtractView } from './components/AddSubtractView';
@@ -80,8 +80,15 @@ export default function App() {
             })}
           </nav>
 
-          {/* Zone 3: Single primary utility action */}
-          <div className="flex items-center shrink-0">
+          {/* Zone 3: Back to Hub + primary utility action */}
+          <div className="flex items-center gap-2 shrink-0">
+            <a
+              href="https://jnganhh.github.io/marcus-hub/"
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 hover:text-slate-950 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600"
+            >
+              <ArrowLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Back to Hub</span>
+            </a>
             <button
               type="button"
               onClick={() => setProjectorMode((p) => !p)}
