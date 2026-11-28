@@ -1,0 +1,6 @@
+{
+  "name": "CancelLab — Grade 8 Fraction Simplification",
+  "description": "Interactive Grade 8 mathematics tool for learning cross-cancellation and simplifying fractions in multiplication and division, aligned with the Ontario Curriculum.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,29 @@
+import { useMemo } from 'react';
+import katex from 'katex';
+
+interface MathTexProps {
+  tex: string;
+  displayMode?: boolean;
+  className?: string;
+}
+
+export function MathTex({ tex, displayMode = false, className = '' }: MathTexProps) {
+  const html = useMemo(() => {
+    try {
+      return katex.renderToString(tex, {
+        displayMode,
+        throwOnError: false,
+        strict: false,
+      });
+    } catch {
+      return tex;
+    }
+  }, [tex, displayMode]);
+
+  return (
+    <span
+      className={`inline-block align-middle ${className}`}
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+}
